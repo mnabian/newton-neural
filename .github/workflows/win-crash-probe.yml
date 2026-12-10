@@ -1,0 +1,56 @@
+# Throwaway experiment: reproduce and narrow the illegal-instruction crash of the Windows / Python 3.11 unit tests.
+name: Windows crash probe
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - "exp/win311-illegal-instruction*"
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: probe (Python ${{ matrix.python-version }}, harden ${{ matrix.harden }}, ${{ matrix.replica }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+        harden: ["on", "off"]
+        replica: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        if: matrix.harden == 'on'
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43  # v2.22.3
+        with:
+          egress-policy: audit
+      - name: Checkout repository
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8  # v6.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e  # v10.3.2
+        with:
+          version: "0.13.5"
+          prune-cache: true
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6.2.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: CPU model
+        run: Get-CimInstance Win32_Processor | Format-List Name, Description, Manufacturer, NumberOfCores, NumberOfLogicalProcessors
+      - name: Install the locked environment
+        run: uv sync --locked --extra examples --python ${{ matrix.python-version }}
+      - name: Probe
+        run: .venv\Scripts\python.exe scripts\experiments\win_crash_probe.py
+      - name: Probe with NumPy 2.4.6 in place of 2.5.5
+        if: matrix.python-version == '3.12'
+        run: |
+          uv pip install --python .venv\Scripts\python.exe numpy==2.4.6
+          .venv\Scripts\python.exe scripts\experiments\win_crash_probe.py --suffix numpy246 --only info,test_alone,torch_bf16,torch_bf16_veh
+      - name: Application Error events
+        if: always()
+        run: |
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 30 -ErrorAction SilentlyContinue |
+            ForEach-Object { "EVENT $($_.TimeCreated.ToString('o'))"; $_.Message }
+          exit 0
