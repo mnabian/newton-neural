@@ -17,6 +17,7 @@ parser.add_argument("--no-mkldnn", action="store_true")
 parser.add_argument("--threads", type=int, default=0)
 parser.add_argument("--block-numpy", action="store_true")
 parser.add_argument("--numpy-first", action="store_true")
+parser.add_argument("--enable-amx", action="store_true")
 args = parser.parse_args()
 
 
@@ -120,6 +121,14 @@ def thread_xstate(label: str) -> None:
 
 if args.veh:
     install_veh()
+if args.enable_amx:
+    import ctypes.wintypes as wt
+
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _k32.EnableProcessOptionalXStateFeatures.restype = wt.BOOL
+    _k32.EnableProcessOptionalXStateFeatures.argtypes = [ctypes.c_uint64]
+    _ok = _k32.EnableProcessOptionalXStateFeatures(1 << 18)
+    print(f"INFO EnableProcessOptionalXStateFeatures(AMX_TILE_DATA) returned {_ok} last_error={ctypes.get_last_error()}", flush=True)
 if args.block_numpy:
     sys.modules["numpy"] = None  # type: ignore[assignment]
 if args.numpy_first:

@@ -16,36 +16,31 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
-        harden: ["on"]
-        replica: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]
+        harden: ["off"]
+        replica: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - name: Harden the runner (Audit all outbound calls)
-        if: matrix.harden == 'on'
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43  # v2.22.3
-        with:
-          egress-policy: audit
       - name: Checkout repository
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8  # v6.0.1
-      - name: Install uv
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e  # v10.3.2
-        with:
-          version: "0.13.5"
-          prune-cache: true
       - name: Set up Python
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6.2.0
         with:
           python-version: ${{ matrix.python-version }}
-      - name: CPU model
-        run: Get-CimInstance Win32_Processor | Format-List Name, Description, Manufacturer, NumberOfCores, NumberOfLogicalProcessors
+      - name: CPU model and AMX check
+        id: pre
+        run: |
+          Get-CimInstance Win32_Processor | Format-List Name, Description, NumberOfCores, NumberOfLogicalProcessors
+          python scripts\experiments\amx_raw.py --precheck
+      - name: Install uv
+        if: steps.pre.outputs.amx == '1'
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e  # v10.3.2
+        with:
+          version: "0.13.5"
+          prune-cache: true
       - name: Install the locked environment
+        if: steps.pre.outputs.amx == '1'
         run: uv sync --locked --extra examples --python ${{ matrix.python-version }}
       - name: Probe
+        if: steps.pre.outputs.amx == '1'
         run: .venv\Scripts\python.exe scripts\experiments\win_crash_probe.py
-      - name: Application Error events
-        if: always()
-        run: |
-          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 30 -ErrorAction SilentlyContinue |
-            ForEach-Object { "EVENT $($_.TimeCreated.ToString('o'))"; $_.Message }
-          exit 0

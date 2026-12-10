@@ -38,22 +38,19 @@ def cap(isa: str) -> dict[str, str]:
     return {"ONEDNN_MAX_CPU_ISA": isa, "DNNL_MAX_CPU_ISA": isa, "ONEDNN_VERBOSE": "1"}
 
 
+raw = str(Path(__file__).with_name("amx_raw.py"))
 CASES: list[tuple[str, list[str], dict[str, str]]] = [
     ("info", [python, case, "--info"], {}),
-    ("suite_prefix", [python, "-m", "newton_neural.tests", "-v", *PREFIX], {}),
-    ("suite_prefix_veh", [python, suite, "--veh", "-v", *PREFIX], {}),
-    ("test_alone", [python, "-m", "newton_neural.tests", "-v", "-k", "test_autocast_keeps_full_precision"], {}),
-    ("torch_bf16", [python, case], {}),
+    ("raw_amx", [python, raw, "--run"], {}),
+    ("raw_amx_thread", [python, raw, "--run", "--thread"], {}),
+    ("raw_amx_enabled", [python, raw, "--run", "--enable"], {}),
+    ("raw_amx_enabled_thread", [python, raw, "--run", "--enable", "--thread"], {}),
     ("torch_bf16_veh", [python, case, "--veh"], {}),
-    ("torch_bf16_verbose", [python, case], {"ONEDNN_VERBOSE": "2", "DNNL_VERBOSE": "2"}),
+    ("torch_bf16_enable_amx", [python, case, "--veh", "--enable-amx"], {}),
     ("torch_bf16_max_isa_avx512_core_fp16", [python, case], cap("AVX512_CORE_FP16")),
-    ("torch_bf16_max_isa_avx512_core_bf16", [python, case], cap("AVX512_CORE_BF16")),
-    ("torch_bf16_max_isa_avx512_core_vnni", [python, case], cap("AVX512_CORE_VNNI")),
-    ("torch_bf16_max_isa_avx2", [python, case], cap("AVX2")),
     ("torch_bf16_no_mkldnn", [python, case, "--no-mkldnn"], {}),
-    ("torch_bf16_one_thread", [python, case, "--threads", "1"], {}),
-    ("torch_bf16_no_numpy", [python, case, "--block-numpy"], {}),
-    ("suite_prefix_max_isa_avx2", [python, "-m", "newton_neural.tests", "-v", *PREFIX], cap("AVX2")),
+    ("test_alone", [python, "-m", "newton_neural.tests", "-v", "-k", "test_autocast_keeps_full_precision"], {}),
+    ("test_alone_max_isa_avx512_core_fp16", [python, "-m", "newton_neural.tests", "-v", "-k", "test_autocast"], cap("AVX512_CORE_FP16")),
 ]
 only = {name for name in args.only.split(",") if name}
 for name, command, extra in CASES:
