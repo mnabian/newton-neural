@@ -15,9 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.12"]
         harden: ["off"]
-        replica: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
+        replica: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -32,15 +32,11 @@ jobs:
         run: |
           Get-CimInstance Win32_Processor | Format-List Name, Description, NumberOfCores, NumberOfLogicalProcessors
           python scripts\experiments\amx_raw.py --precheck
-      - name: Install uv
+      - name: Raw AMX with palette 1, then with an empty palette as oneDNN would load from a zero CPUID leaf 0x1D
         if: steps.pre.outputs.amx == '1'
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e  # v10.3.2
-        with:
-          version: "0.13.5"
-          prune-cache: true
-      - name: Install the locked environment
-        if: steps.pre.outputs.amx == '1'
-        run: uv sync --locked --extra examples --python ${{ matrix.python-version }}
-      - name: Probe
-        if: steps.pre.outputs.amx == '1'
-        run: .venv\Scripts\python.exe scripts\experiments\win_crash_probe.py
+        run: |
+          python scripts\experiments\amx_raw.py --run
+          "RESULT raw_amx_palette1 exit=0x{0:X}" -f $LASTEXITCODE
+          python scripts\experiments\amx_raw.py --run --palette0
+          "RESULT raw_amx_palette0 exit=0x{0:X}" -f $LASTEXITCODE
+          exit 0

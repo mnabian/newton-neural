@@ -65,7 +65,10 @@ def facts() -> bool:
     say(f"INFO cpuid leaf1={[hex(v) for v in a1]} leaf7.0={[hex(v) for v in a70]} leaf7.1={[hex(v) for v in a71]}")
     say(f"INFO cpuid leafD.0={[hex(v) for v in leaf(0xD, 0)]} leafD.1={[hex(v) for v in leaf(0xD, 1)]}")
     say(f"INFO cpuid leafD.17={[hex(v) for v in leaf(0xD, 17)]} leafD.18={[hex(v) for v in leaf(0xD, 18)]}")
-    say(f"INFO cpuid leaf1D.1={[hex(v) for v in leaf(0x1D, 1)]} leaf1E.0={[hex(v) for v in leaf(0x1E, 0)]}")
+    say(
+        f"INFO cpuid max_basic_leaf={leaf(0)[0]:#x} leaf1D.0={[hex(v) for v in leaf(0x1D, 0)]}"
+        f" leaf1D.1={[hex(v) for v in leaf(0x1D, 1)]} leaf1E.0={[hex(v) for v in leaf(0x1E, 0)]}"
+    )
     say(f"INFO hypervisor vendor={vendor!r} max_leaf={hypervisor[0]:#x} xcr0=0x{xcr0:x}")
     amx = bool(a70[3] >> 24 & 1) and (xcr0 >> 17 & 3) == 3
     say(
@@ -79,9 +82,11 @@ def facts() -> bool:
 
 def run_tiles() -> None:
     config = (ctypes.c_ubyte * 64)()
-    config[0] = 1  # palette 1
-    config[16] = 64  # tmm0: 64 bytes per row
-    config[48] = 16  # tmm0: 16 rows
+    if "--palette0" not in sys.argv:
+        config[0] = 1  # palette 1
+        config[16] = 64  # tmm0: 64 bytes per row
+        config[48] = 16  # tmm0: 16 rows
+    say(f"INFO tile config palette_id={config[0]} colsb0={config[16]} rows0={config[48]}")
     thread_features("before tiles")
     say("MARK ldtilecfg, tilezero tmm0, tilerelease")
     tiles_stub(ctypes.addressof(config))
