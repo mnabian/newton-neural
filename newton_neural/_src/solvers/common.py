@@ -40,11 +40,11 @@ def load_nerd(nerd: NeRDBase | str | os.PathLike[str], device: torch.device | st
     return nerd
 
 
-def require_frame_step(nerd: NeRDBase, dt: float) -> None:
-    """Raise ``ValueError`` if ``dt`` [s] does not match ``nerd.frame_dt`` within relative tolerance."""
-    if not same_duration(dt, nerd.frame_dt):
+def require_frame_step(frame_dt: float, dt: float) -> None:
+    """Raise ``ValueError`` if ``dt`` [s] does not match the model's ``frame_dt`` within relative tolerance."""
+    if not same_duration(dt, frame_dt):
         raise ValueError(
-            f"the model was trained on frames of {nerd.frame_dt} s, and the solver is stepped by {dt} s. "
+            f"the model was trained on frames of {frame_dt} s, and the solver is stepped by {dt} s. "
             "Take one solver step per frame of that duration"
         )
 

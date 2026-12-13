@@ -6,7 +6,7 @@
 Solvers
 =======
 
-Trained models deploy directly as Newton solvers. Both solvers accept either an in-memory
+Trained models deploy directly as Newton solvers. The two neural dynamics solvers accept either an in-memory
 :class:`~newton_neural.models.NeRDBase` instance or a checkpoint path, regardless of model family.
 
 .. list-table::
@@ -22,6 +22,9 @@ Trained models deploy directly as Newton solvers. Both solvers accept either an 
      - Two-way object manipulation (:class:`~newton_neural.predictions.PredictionFreeMotion`). Predicts the robot's
        free-space joint accelerations while MuJoCo Warp resolves contacts and integrates the full scene
        (:doc:`coupling`).
+   * - :class:`SolverNeSC`
+     - Rigid bodies on sand. Wraps any Newton rigid-body solver and gives the bodies that touch sand the force of a
+       :class:`~newton_neural.sand.NeSC` model (:doc:`sand`).
 
 .. testsetup::
 

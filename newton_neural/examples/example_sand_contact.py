@@ -195,6 +195,39 @@ def kinematic_model(body: SandBody) -> newton.Model:
     return builder.finalize()
 
 
+def prepare(
+    args: argparse.Namespace, device: torch.device
+) -> tuple[NeSC, TrajectoryDataset, BodyElements, TrajectoryWindows, TrajectoryWindows]:
+    """Record and train unless a cached recording and checkpoint exist: the model, the dataset, the elements of its
+    bodies and the training and held-out windows. A run with other arguments is cached apart."""
+    folder = newton_neural.examples.cache_folder(
+        args, f"sand_contact_{args.world_count}_trays_{args.episode_count}_episodes_{args.episode_frames}_frames"
+    )
+    checkpoint = folder / f"nesc_{args.train_steps}_steps.pt"
+    dataset = newton_neural.examples.cached_dataset(folder / "dataset")
+    if dataset is None:
+        dataset = record(args, folder / "dataset")
+    elements = dataset_elements(dataset).to(device)
+    derive = functools.partial(derive_memory, dt=dataset.frame_dt)
+    windows, held_out = TrajectoryWindows(dataset, 0, device=device, derive=derive).split(HELD_OUT)
+    if checkpoint.exists():
+        nesc = NeSC.load(checkpoint, device=device)
+    else:
+        torch.manual_seed(0)
+        nesc = NeSC(frame_dt=dataset.frame_dt).to(device)
+        train(nesc, windows, dataset, elements, args.train_steps)
+        nesc.save(checkpoint)
+    return nesc, dataset, elements, windows, held_out
+
+
+def create_parser() -> argparse.ArgumentParser:
+    """The arguments of the recording and the training, which the examples that reuse the model share."""
+    parser = newton_neural.examples.create_parser(world_count=360, train_steps=5000)
+    parser.add_argument("--episode-count", type=int, default=EPISODE_COUNT, help="Episodes recorded per tray.")
+    parser.add_argument("--episode-frames", type=int, default=EPISODE_FRAMES, help="Recorded frames per episode.")
+    return parser
+
+
 class Example:
     def __init__(self, viewer: newton.viewer.ViewerBase, args: argparse.Namespace) -> None:
         self.viewer = viewer
@@ -203,26 +236,7 @@ class Example:
         self.tolerance = args.tolerance
         device = wp.device_to_torch(wp.get_device(args.device))
 
-        # Record, train and evaluate unless a cached checkpoint already exists. A recording of another size is
-        # cached apart.
-        folder = newton_neural.examples.cache_folder(
-            args,
-            f"sand_contact_{args.world_count}_trays_{args.episode_count}_episodes_{args.episode_frames}_frames",
-        )
-        checkpoint = folder / f"nesc_{args.train_steps}_steps.pt"
-        dataset = newton_neural.examples.cached_dataset(folder / "dataset")
-        if dataset is None:
-            dataset = record(args, folder / "dataset")
-        elements = dataset_elements(dataset).to(device)
-        derive = functools.partial(derive_memory, dt=dataset.frame_dt)
-        windows, held_out = TrajectoryWindows(dataset, 0, device=device, derive=derive).split(HELD_OUT)
-        if checkpoint.exists():
-            self.nesc = NeSC.load(checkpoint, device=device)
-        else:
-            torch.manual_seed(0)
-            self.nesc = NeSC(frame_dt=dataset.frame_dt).to(device)
-            train(self.nesc, windows, dataset, elements, args.train_steps)
-            self.nesc.save(checkpoint)
+        self.nesc, dataset, elements, windows, held_out = prepare(args, device)
         stiffness = fit_ramp(windows, dataset, elements)
         self.error, self.baseline_error = evaluate(self.nesc, held_out, dataset, elements, stiffness)
 
@@ -273,9 +287,7 @@ class Example:
 
 
 if __name__ == "__main__":
-    parser = newton_neural.examples.create_parser(world_count=360, train_steps=5000)
-    parser.add_argument("--episode-count", type=int, default=EPISODE_COUNT, help="Episodes recorded per tray.")
-    parser.add_argument("--episode-frames", type=int, default=EPISODE_FRAMES, help="Recorded frames per episode.")
+    parser = create_parser()
     parser.add_argument(
         "--tolerance", type=float, default=TOLERANCE, help="Largest held-out force error [percent] of --test."
     )

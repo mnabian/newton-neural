@@ -212,6 +212,7 @@ dependencies.
 | `uv run --extra examples -m newton_neural.examples contact_set` | Quadruped on randomized platforms using detected contacts (`ContactInputSet`). |
 | `uv run --extra examples -m newton_neural.examples coupling` | Robot arm pushing a free box via two-way coupling (`SolverNeRDMuJoCo`). |
 | `uv run --extra examples -m newton_neural.examples sand_contact` | Learned force of sand on rigid bodies, trained on Newton's MPM solver (`NeSC`). |
+| `uv run --extra examples -m newton_neural.examples sand_drop` | A free box dropped on sand and loaded, held by `NeSC` inside a Newton solver (`SolverNeSC`). |
 
 ## Documentation
 

@@ -4,11 +4,12 @@
 Examples
 ========
 
-Five self-contained examples ship inside the package. Each script records a dataset from MuJoCo Warp, trains a
+Six self-contained examples ship inside the package. Each script records a dataset from MuJoCo Warp, trains a
 :class:`~newton_neural.models.FlashNeRD` model, and runs the trained model side by side against MuJoCo Warp in
 Newton's viewer. No external downloads are required, and all hyperparameters live as top-level constants so you can
-read or adapt them easily. The exception is ``sand_contact``, which records from Newton's implicit MPM solver and
-trains a :class:`~newton_neural.sand.NeSC` model of the force of sand on rigid bodies.
+read or adapt them easily. The exceptions are ``sand_contact``, which records from Newton's implicit MPM solver and
+trains a :class:`~newton_neural.sand.NeSC` model of the force of sand on rigid bodies, and ``sand_drop``, which
+deploys that model in a Newton solver.
 
 .. code-block:: console
 
@@ -46,8 +47,12 @@ Available examples
      - Rigid boxes and cylinders in trays of sand
      - Learned terrain contact force with :class:`~newton_neural.sand.NeSC`, trained on data recorded with Newton's
        implicit MPM solver and scored on held-out trays. See :doc:`sand`.
+   * - :github:`sand_drop <newton_neural/examples/example_sand_drop.py>`
+     - A free box dropped on sand and loaded
+     - The model of ``sand_contact`` inside a Newton solver, :class:`~newton_neural.solvers.SolverNeSC`, held against
+       the same drop in MPM. See :doc:`sand`.
 
-Start with ``quickstart``; the other four examples follow the same structure while varying one component. Each
+Start with ``quickstart``; the other five examples follow the same structure while varying one component. Each
 script's module docstring explains its setup, visual success criteria, and verification command.
 
 On the first run, an example records data and trains before launching the viewer; subsequent runs load the cached
@@ -70,10 +75,10 @@ Every example accepts Newton's standard example flags plus three library-specifi
      - Description
    * - ``--world-count``
      - Number of parallel worlds stepped side by side by each solver. Defaults: ``9`` (``quickstart``), ``16``
-       (``contact_probes``), ``16`` (``contact_set``), ``4`` (``coupling``), ``360`` (``sand_contact``, the trays of
-       sand). Camera positions are tuned for the defaults.
+       (``contact_probes``), ``16`` (``contact_set``), ``4`` (``coupling``), ``360`` (``sand_contact`` and ``sand_drop``,
+       the trays of sand). Camera positions are tuned for the defaults.
    * - ``--train-steps``
-     - Number of optimizer steps. Defaults: ``2000`` (``4000`` for ``coupling``, ``5000`` for ``sand_contact``).
+     - Number of optimizer steps. Defaults: ``2000`` (``4000`` for ``coupling``, ``5000`` for ``sand_contact`` and ``sand_drop``).
    * - ``--cache-dir``
      - Directory for cached datasets and checkpoints.
    * - ``--viewer``
@@ -87,7 +92,8 @@ Every example accepts Newton's standard example flags plus three library-specifi
 
 ``sand_contact`` also takes ``--episode-count`` and ``--episode-frames`` (how much data each tray records) and
 ``--tolerance`` (the largest force error in percent that ``--test`` accepts). It keeps each size of recording and its
-checkpoints in a folder of its own.
+checkpoints in a folder of its own. ``sand_drop`` takes the same arguments, reuses the model of a ``sand_contact`` run
+with them, and takes a ``--tolerance`` of its own, in meters.
 
 For headless verification (e.g., in CI or on a server without a display), combine ``--viewer null`` and ``--test``:
 

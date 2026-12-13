@@ -33,6 +33,13 @@ OPTIONS = {
         "episode-frames": 200,
         "tolerance": 100,
     },
+    "sand_drop": {
+        "train-steps": 500,
+        "world-count": 12,
+        "episode-count": 1,
+        "episode-frames": 200,
+        "tolerance": 1,
+    },
 }
 """Arguments of each example in the tests. Training is as short as the criteria of the example allow."""
 
