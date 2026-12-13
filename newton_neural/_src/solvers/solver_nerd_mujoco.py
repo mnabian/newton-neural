@@ -117,7 +117,7 @@ class SolverNeRDMuJoCo(SolverMuJoCo):
         observables: SolverBase.Observables | None = None,
     ) -> None:
         """Predict robot free accelerations and advance the full scene by one frame (``dt == nerd.frame_dt``)."""
-        require_frame_step(self.nerd, dt)
+        require_frame_step(self.nerd.frame_dt, dt)
         if control is None:
             control = self._model_control
         self._prediction.run(state_in, control)

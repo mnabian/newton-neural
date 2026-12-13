@@ -196,7 +196,7 @@ class SolverNeRD(SolverBase):
             dt: Step duration [s] (must match ``nerd.frame_dt``).
             observables: Optional preallocated :class:`Observables` container.
         """
-        require_frame_step(self.nerd, dt)
+        require_frame_step(self.nerd.frame_dt, dt)
         contact_input = self.nerd.contact_input
         reads_contacts = contact_input is not None and contact_input.reads_contacts
         if contacts is None and reads_contacts:

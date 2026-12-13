@@ -93,6 +93,24 @@ recorded frame once with :func:`scan_memory`. :func:`wrench_error` scores a pred
 percent, the size of all misses over the size of all reference forces. :meth:`NeSC.save` and :meth:`NeSC.load` write
 and read the model as a checkpoint.
 
+Coupling with a rigid solver
+----------------------------
+
+:class:`~newton_neural.solvers.SolverNeSC` wraps any Newton rigid-body solver. Before every step it reads the pose and
+twist of the bodies that touch sand, asks :class:`NeSC` for their wrench and gives it to the wrapped solver as an external
+force, in ``State.body_f``, which it restores after the step. The sand replaces the ground for these bodies, so leave the
+ground out of the scene.
+
+.. code-block:: python
+
+    solver = SolverNeSC(SolverMuJoCo(model), nesc, elements, surface, [box], free=True)
+    solver.step(state_0, state_1, None, None, nesc.frame_dt)
+
+A body is **free** when the sand changes its motion, like a box that falls and settles: it receives the reaction, computed
+from the mass and inertia of the Newton model and the load in ``body_f``. A body is **prescribed** when something else moves
+it, like the foot of a robot that its joints drive: it receives the limit. The elements of a body are relative to its center
+of mass, and ``surface`` holds one sand surface for each world.
+
 Example
 -------
 
@@ -109,6 +127,16 @@ The default records 360 trays of two episodes and trains for 5,000 steps. It tak
 GPU and needs about 21 GiB of GPU memory at its peak. A smaller GPU needs a smaller ``--world-count``, for example 144.
 ``--episode-count`` and ``--episode-frames`` set how much each tray records. See :doc:`examples`.
 
+:github:`sand_drop <newton_neural/examples/example_sand_drop.py>` then puts the trained model in a Newton solver. A free
+box is dropped on a bed of sand and pressed by a load that rises and falls, in a MuJoCo Warp scene that has no ground
+and in which :class:`~newton_neural.solvers.SolverNeSC` gives the box the force of the sand. The same drop is
+simulated with MPM, and the example prints the height of the box in both. It reuses the model that a ``sand_contact``
+run with the same arguments cached.
+
+.. code-block:: console
+
+    uv run --extra examples -m newton_neural.examples sand_drop
+
 Train on the range of bodies and loads the model will be used with. A loaded body heavier than any the model trained on
 can get an under-predicted force, and the error the example prints cannot show this, because the example trains on all
 of its body types. The 5,000 steps are a starting point, not a tuned value.
@@ -116,8 +144,9 @@ of its body types. The 5,000 steps are a starting point, not a tuned value.
 Limitations
 -----------
 
-- **The sand surface is an input.** The model returns the force for the surface it is given. The library neither
-  updates the surface under the body nor steps a robot on sand.
+- **The sand surface is an input.** The model returns the force for the surface it is given. The library does not
+  update the surface under a body: :class:`~newton_neural.solvers.SolverNeSC` holds the surface it is given, so a body
+  that digs in leaves no print, and a foot that steps twice on one place meets the same sand.
 - **Height field.** Only the top of the sand is visible: overhangs, buried objects and loose sand under a body are
   not represented.
 - **Bed-connected surface.** The surfaces of the recorded data are the top of the sand that is connected to the bed:
@@ -126,4 +155,4 @@ Limitations
 - **Recorded regime.** Accuracy degrades for bodies, speeds and depths far outside the recorded primitives and for
   sand unlike the simulated one. The MPM parameters above (friction, solver settings) are baked into the model.
 - **Host synchronization.** :meth:`NeSC.wrench` selects the elements that touch the sand, which reads a count back
-  to the host, so it cannot be captured in a CUDA graph as it is.
+  to the host, so it cannot be captured in a CUDA graph as it is, and neither can a step of :class:`~newton_neural.solvers.SolverNeSC`.
